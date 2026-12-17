@@ -1,10 +1,33 @@
-name: banner-upload
+name: Upload profile banner
+
 on:
-  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/banner-upload.yml'
+
 permissions:
   contents: write
+
 jobs:
-  noop:
+  upload:
     runs-on: ubuntu-latest
     steps:
-      - run: echo ok
+      - uses: actions/checkout@v4
+      - name: Download GIF and commit
+        run: |
+          set -e
+          mkdir -p assets
+          curl -fL --retry 3 --max-time 120 -o assets/banner.gif "https://aka.doubaocdn.com/s/UtUkmmjAFs"
+          ls -l assets/banner.gif
+          python3 - <<'PY'
+          d = open('assets/banner.gif', 'rb').read()
+          assert d[:6] == b'GIF89a', d[:6]
+          assert len(d) == 9787652, len(d)
+          print('GIF verified:', len(d), 'bytes')
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/banner.gif
+          if git diff --cached --quiet; then echo 'no change'; exit 0; fi
+          git commit -m "Add profile banner gif (1280x720, 15fps)"
+          git push
